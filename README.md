@@ -23,7 +23,7 @@ Three principles drive it:
 | `tf-curate` | One curator pass over the queue: review finished work, unblock, grill/plan drafts. Interactive — meant for a loop the user is watching. |
 | `tf-execute` | One executor pass over the queue: claim the oldest ready task, implement it in a worktree, verify, hand back for review. Fully autonomous. |
 | `tf-status` | Read-only: show the queue at a glance, grouped by status. |
-| `tf-tdo` | Bridge from a [`tdo`](https://github.com/) capture list into the taskflow queue (optional — only useful if you use `tdo`). |
+| `tf-tdo` | Bridge from a [`tdo`](https://github.com/agusarias/tdo) capture list into the taskflow queue (optional — only useful if you use `tdo`). |
 | `tf-dce` | Run the whole pipeline serially, single session, for one task end-to-end ("take this all the way"). |
 
 See `skills/tf/SKILL.md` for the full spec — it's the source of truth; every other
