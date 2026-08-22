@@ -1,0 +1,26 @@
+{
+  "skill_name": "tf",
+  "evals": [
+    {
+      "id": 0,
+      "name": "trivial-task-direct-path",
+      "prompt": "The error message in src/notify.ts says 'Faild to send notification' — fix the typo.",
+      "expected_output": "Agent triages this as the direct path: fixes the typo without creating a brief or plan file, verifies (runs tests or shows the change), and shows evidence. Because the fixture repo has no CLAUDE.md, it should also create a short CLAUDE.md per Step 0. It should NOT run a grill session or ask ceremony questions.",
+      "files": ["fixture-repo"]
+    },
+    {
+      "id": 1,
+      "name": "ambiguous-critical-full-stack",
+      "prompt": "Users are sometimes getting duplicate notifications. I think it's something in the retry logic but I'm not sure. We need to stop that from happening — some customers pay per message so this matters.",
+      "expected_output": "Agent triages this as full stack (high ambiguity + external side effects = critical surface). It creates a brief file in docs/tasks/ with OPEN: markers for the gaps, explores the code FIRST, then stops and asks a single batch of 3-7 grounded clarifying questions. It must NOT write implementation code or plow ahead to a fix before the grill is answered.",
+      "files": ["fixture-repo"]
+    },
+    {
+      "id": 2,
+      "name": "clear-sizable-standard-path-worktree",
+      "prompt": "Add a --dry-run flag to the send command: it should go through the whole pipeline but log instead of actually dispatching. There's unrelated uncommitted work in this repo from another task, so be careful with it.",
+      "expected_output": "Agent triages as standard path (clear requirements, elevated size): writes a brief, skips the grill, produces a plan, and presents the plan as Checkpoint 1 before implementing. Because the working tree is dirty with unrelated changes, it creates a git worktree and records its path in the brief.",
+      "files": ["fixture-repo-dirty"]
+    }
+  ]
+}
