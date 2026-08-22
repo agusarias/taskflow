@@ -31,4 +31,4 @@ If the user asks about one specific task, then open that brief and report its Go
 
 Exit code 2 means the repo has no `docs/tasks/` — say the queue doesn't exist here rather than inventing one, and mention `/tf-draft` as the way to start one.
 
-Background: `~/.claude/skills/tf/SKILL.md`'s "Queue status" and "Queue mode" sections define the statuses and who owns each one. Read them only if the user's question goes past what the listing shows.
+Background: `~/.claude/skills/tf/SKILL.md`'s "Queue status" section and `~/.claude/skills/tf/QUEUE-MODE.md` define the statuses and who owns each one. Read them only if the user's question goes past what the listing shows.

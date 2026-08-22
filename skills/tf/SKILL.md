@@ -97,15 +97,15 @@ Required before status can move to `review`.)
 
 The brief belongs to the user. You draft it; they own its content.
 
-Status lifecycle: `draft` (intent captured, gaps open) → `agreed` (grill done, answers folded in) → `ready` (plan approved and saved; eligible for execution) → `in-progress` (claimed by an executor) → `review` (executed + verified, awaiting Checkpoint 2) → `done`. `blocked` is an executor-raised side state: a scope question is waiting for the user. In a single interactive session the `ready`/`review`/`blocked` states usually pass by implicitly; in Queue mode (below) they are the handoff protocol between sessions.
+Status lifecycle: `draft` (intent captured, gaps open) → `agreed` (grill done, answers folded in) → `ready` (plan approved and saved; eligible for execution) → `in-progress` (claimed by an executor) → `review` (executed + verified, awaiting Checkpoint 2) → `done`. `blocked` is an executor-raised side state: a scope question is waiting for the user. In a single interactive session the `ready`/`review`/`blocked` states usually pass by implicitly; in Queue mode (`QUEUE-MODE.md`) they are the handoff protocol between sessions.
 
 ## Step 3 — Grill (full stack only)
 
 **Explore the code first, then interrogate.** Questions asked cold are generic PM questions; questions asked after reading the code are the ones that matter ("the brief says filter recipients here, but Hermes already filters at delivery time — move it or duplicate it?").
 
-1. Read the code the task will touch. Trace the actual behavior, not the assumed one.
+1. Read the code the task will touch yourself, or dispatch a sub-agent to. Trace the actual behavior, not the assumed one. Facts are your job, never the user's: if a question's answer is something you could find by looking, go find it — don't ask. A lookup still in flight doesn't hold up the rest of the batch; ask everything that doesn't depend on it now, and fold the lookup's answer in separately when it lands.
 2. Challenge the brief: ambiguities, hidden assumptions, conflicts between the brief and how the code actually works, missing failure cases, anything an implementer would have to guess. Do **not** propose solutions yet — solutions anchor the discussion before the problem is agreed.
-3. Ask in one batch (AskUserQuestion or a numbered list), ordered by how much the answer changes the work. 3–7 questions; if you have more, the top ones are probably load-bearing enough that the rest depend on their answers — ask those first.
+3. Ask in one batch (AskUserQuestion or a numbered list) the questions that are genuinely the user's to decide, ordered by how much the answer changes the work. 3–7 questions; if you have more, the top ones are probably load-bearing enough that the rest depend on their answers — ask those first.
 4. If the code contradicts the brief, lead with that finding — it's the highest-value thing a grill can surface.
 
 If `/grill-me` exists as a skill, this step may be run through it; either way the exit condition is the same: no `OPEN:` items remain that would change the approach.
@@ -166,54 +166,20 @@ Use it:
 
 The script only reads; it never edits a brief. Status transitions are always a deliberate file edit by the owning session.
 
-## Queue mode — two loops working the task queue
+## Queue mode
 
-Queue mode runs taskflow as a pipeline over `docs/tasks/*.md` (excluding `done/` and `defer/` subdirectories) using two looping sessions in separate terminals:
+Running taskflow as a two-loop pipeline over `docs/tasks/*.md` — a curator loop and an executor loop in separate terminals — is a distinct mode from the single-session steps above. Read [`QUEUE-MODE.md`](QUEUE-MODE.md) alongside this file (its Curator/Executor pass steps point back to Steps 1 and 3–7 above by number) when running as `tf-curate`, `tf-execute`, or `tf-dce`, or when the user asks how the two-loop pipeline works.
 
-- **Curator** (interactive — the user is watching this one): `/loop /tf-curate`
-- **Executor** (fully autonomous — never asks the user anything): `/loop /tf-execute`
+## Guardrails
 
-The two sessions communicate **only** through the `**Status:**` field and body of the brief files. Ownership is by status: the curator edits briefs in `draft`/`agreed`/`review`/`blocked`; the executor edits briefs in `ready`/`in-progress`. Neither touches the other's states, so there is no write contention.
+Each of these restates a rule from the steps above; read the linked step for the reasoning, not just the rule.
 
-All human interaction — grill, Checkpoint 1, Checkpoint 2, unblocking — happens in the curator session. The user drops new drafts into `docs/tasks/` at any time (a filename and a `Status: draft` line are enough; the curator normalizes it into the full brief format).
-
-### Curator pass (one wakeup)
-
-Work the queue in this priority order, handling everything actionable in one pass, then schedule the next wakeup:
-
-1. **`review` items first.** The executor has already merged into local `main` and removed the worktree, so this is a post-merge audit, not a pre-merge gate. Present Checkpoint 2 exactly as in Step 6: evidence from the brief's `## Evidence` section first, then the diff guide (read the diff from the merge commit hash noted in the Evidence section, e.g. `git show <hash>` / `git log -1 -p <hash>`, since the worktree no longer exists). On approval → run Step 7 close-out, status `done`, move the file to `done/` if the repo uses that convention, remind about pushing `main` if the repo pushes on a cadence. On rejection → the change is already live on `main`; decide with the user whether to fix forward or `git revert` the merge commit, fold the feedback into the brief (Decisions log + Plan updates) noting which was chosen, clear the (now-stale) `**Worktree:**` field to `none`, status back to `ready` — the executor will create a fresh worktree off current `main` on its next pass.
-2. **`blocked` items next.** Surface the executor's question to the user, fold the answer into the brief (this is a scope event — Goal/Constraints/DoD may legitimately change here, with the user's sign-off), status back to `ready`.
-3. **Then `draft` items, oldest first.** Triage per Step 1, then:
-   - **Full stack:** grill (Step 3, AskUserQuestion — the turn simply waits for the user's answers), fold (Step 4) → `agreed`, plan → Checkpoint 1 (Step 5) → `ready`.
-   - **Standard path:** skip the grill, go brief → plan → Checkpoint 1 → `ready`.
-   - **Direct path (quick confirm):** no grill, no full plan — show the user a 2–3 line mini-plan via AskUserQuestion for a one-click yes, save it as the `## Plan` section, → `ready`. Never auto-execute even trivial tasks without this confirm, and never quick-confirm anything touching critical surface.
-4. **Pacing — never idle-wait while the queue has work.** Before scheduling, re-scan the queue *from disk* (`tf-status.sh`, per Queue status above): statuses move while a pass runs (the executor sets `review`/`blocked`, the user drops new drafts). If anything actionable remains — any `review`, any `blocked`, any `draft` — take the next pass at the **minimum delay (60s)**. Pending drafts are work waiting on the user, not a reason to sleep. Only a queue with nothing actionable earns a long wakeup: 1200–1800s, or ~600–900s when an executor is likely mid-task so `review` items don't sit long.
-
-If the user is away, an AskUserQuestion just waits — that's the intended behavior, not a failure.
-
-### Executor pass (one wakeup)
-
-The executor works **serially** — at most one task in flight — and from files alone: brief + plan, no chat history. That's the payoff of Steps 2–5.
-
-Start the pass with `tf-status.sh` (Queue status above) to see what is claimed and what is waiting, then:
-
-1. **A task already `in-progress` with this executor's worktree noted?** Resume it — the worktree still exists because this task hasn't reached a merge yet.
-2. **Otherwise, any task `in-progress` at all?** Serial rule: do nothing, schedule a wakeup, done.
-3. **Otherwise pick the oldest `ready`.** This includes tasks bounced back from a rejected Checkpoint 2 — since the executor already merged and removed the worktree before that checkpoint, the curator will have cleared `**Worktree:**` to `none`, so these are indistinguishable from fresh `ready` tasks: claim it *before writing any code* by setting status `in-progress` and recording a fresh worktree path in `**Worktree:**`. Create the worktree off current `main` (`git worktree add ../<repo>-<slug> -b <branch>`) — in queue mode a worktree is always used, since the main checkout belongs to the curator session. Follow any repo-specific worktree setup notes in CLAUDE.md (env files, installs).
-4. **Execute per Step 6**, with one modification: there is no user to ask. Revise the *how* freely (Decisions log); if the *what* must change — Goal, Constraints, or Definition of done — write the question into the brief under a `## Blocked` heading, set status `blocked`, and stop working on this task. The curator will bring the answer.
-5. **Verify** per the brief's Verification section and repo norms (tests, type-check, lint — respect CLAUDE.md and project memory about what to run). Write the `## Evidence` section with real output, commit in the worktree, then merge the branch into local `main` (no push) and remove the worktree (`git worktree remove`) — record the merge commit hash in the Evidence section. Set status `review`.
-6. Schedule the next wakeup: short (~300s) if there are more `ready` tasks waiting behind the serial rule, long (1200s+) if the queue is empty.
-
-The executor never sets `done`, never edits Goal/Constraints/Definition of done, and never pushes to a remote. Merging into local `main` and worktree cleanup happen automatically as part of execution — the change is already live on `main` (unpushed) by the time Checkpoint 2 runs, so that checkpoint is a post-merge audit rather than a pre-merge gate. `done` and any remote push remain the user's call, via the curator.
-
-## Anti-patterns to refuse
-
-- Running full ceremony on trivial tasks (triage exists for a reason — downgrade and say so).
-- Letting grill answers live only in chat (fold them in, or the framework's restart guarantee is void).
-- Presenting a diff without verification evidence.
-- Silently expanding scope mid-execution instead of routing brief changes through the user.
-- Asking the user questions one at a time across many turns during the grill (batch them).
-- (Queue mode) The executor asking the user anything, or improvising through a scope problem instead of setting `blocked` — the curator session is the only human interface.
-- (Queue mode) Starting work on a `ready` task without first flipping it to `in-progress` with a worktree path — the claim is what prevents double pickup.
-- (Queue mode) The curator sleeping on a long wakeup while `review`, `blocked`, or `draft` items sit in the queue — a non-empty queue always takes the 60s minimum.
-- (Queue mode) The executor pushing to a remote, or setting `done` itself — merging into local `main` and removing the worktree are its job; pushing and `done` stay with the user via the curator.
+- **Match ceremony to the triage** (Step 1): downgrade a trivial task to the direct path and say so — running full ceremony on it is theater that erodes trust in the process.
+- **Fold every grill answer into the brief before moving on** (Step 4): a decision left only in chat voids the restart guarantee the whole framework depends on.
+- **Show evidence before the diff, always** (Step 6): a diff without verification evidence reads as "trust me," which is exactly what checkpoints exist to replace.
+- **Route scope changes through the user** (Step 6): revise the plan's *how* freely; a change to the brief's *what* — Goal, Constraints, Definition of done — is the user's call, made explicitly, never absorbed silently mid-execution.
+- **Batch the whole grill round in one turn** (Step 3): one AskUserQuestion or numbered list covering everything askable now, not a drip of single questions spread across many turns.
+- **(Queue mode) Raise scope questions through `blocked`, never by asking directly** (`QUEUE-MODE.md`, Executor pass): the executor works from files alone; the curator session is the only human interface.
+- **(Queue mode) Claim a task before writing any code** (`QUEUE-MODE.md`, Executor pass): flip `ready` → `in-progress` with a worktree path first — the claim is what prevents two passes from double-picking it up.
+- **(Queue mode) Give a non-empty queue the 60s minimum wakeup** (`QUEUE-MODE.md`, Curator pass): any `review`, `blocked`, or `draft` item waiting means the next pass comes soon, not on a long timer.
+- **(Queue mode) Leave pushing and `done` to the user, via the curator** (`QUEUE-MODE.md`, Executor pass): the executor's job ends at merging into local `main` and removing the worktree.
