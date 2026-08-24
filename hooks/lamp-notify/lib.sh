@@ -6,9 +6,10 @@ set -u
 
 LIGHT_NAME="${LAMP_NOTIFY_LIGHT:-Ofi}"
 STATE_DIR="${TMPDIR:-/tmp}/claude-lamp"
-MAX_BLINK_SECONDS="${LAMP_NOTIFY_MAX_SECONDS:-1200}"   # hard stop even if the stop hook never fires
-BLINK_BRIGHTNESS="${LAMP_NOTIFY_BRIGHTNESS:-15}"        # brightness (0-100) for the "on" phase
-BLINK_INTERVAL="${LAMP_NOTIFY_INTERVAL:-0.5}"           # seconds per on/off half-cycle (also the stop latency)
+MAX_BLINK_SECONDS="${LAMP_NOTIFY_MAX_SECONDS:-600}"  # hard stop even if the stop hook never fires
+BLINK_BRIGHTNESS="${LAMP_NOTIFY_BRIGHTNESS:-40}"     # brightness (0-100) for the "bright" phase
+LOW_BRIGHTNESS="${LAMP_NOTIFY_LOW_BRIGHTNESS:-$((BLINK_BRIGHTNESS * 20 / 100))}"  # "dim" phase -- stays on, never goes fully dark
+BLINK_INTERVAL="${LAMP_NOTIFY_INTERVAL:-0.5}"        # seconds per bright/dim half-cycle (also the stop latency)
 
 mkdir -p "$STATE_DIR"
 
@@ -25,7 +26,10 @@ lamp_python() {
 
 hue_config() {
   local cfg="$HOME/.config/lamp/config.json"
-  [ -f "$cfg" ] || { log "no lamp config at $cfg"; return 1; }
+  [ -f "$cfg" ] || {
+    log "no lamp config at $cfg"
+    return 1
+  }
   HUE_IP=$(python3 -c "import json; print(json.load(open('$cfg'))['bridge_ip'])" 2>/dev/null)
   HUE_KEY=$(python3 -c "import json; print(json.load(open('$cfg'))['app_key'])" 2>/dev/null)
   [ -n "$HUE_IP" ] && [ -n "$HUE_KEY" ]
@@ -60,27 +64,27 @@ tmux_session_name() { # prints the tmux session this process's ancestor pane bel
 # else a hand-picked #rrggbb hex).
 color_for_name() {
   case "$1" in
-    green)     echo "green" ;;
-    lime)      echo "#A6FF00" ;;
-    teal)      echo "#008080" ;;
-    cyan)      echo "cyan" ;;
-    blue)      echo "blue" ;;
-    sky)       echo "#33CCFF" ;;
-    indigo)    echo "#4B0082" ;;
-    purple)    echo "purple" ;;
-    violet)    echo "#8F00FF" ;;
-    pink)      echo "pink" ;;
-    magenta)   echo "magenta" ;;
-    red)       echo "red" ;;
-    maroon)    echo "#800000" ;;
-    orange)    echo "orange" ;;
-    brown)     echo "#8B4513" ;;
-    yellow)    echo "yellow" ;;
-    olive)     echo "#808000" ;;
-    grey|gray) echo "#808080" ;;
-    black)     echo "warmwhite" ;;
-    white)     echo "white" ;;
-    *)         echo "" ;;
+  green) echo "green" ;;
+  lime) echo "#A6FF00" ;;
+  teal) echo "#008080" ;;
+  cyan) echo "cyan" ;;
+  blue) echo "blue" ;;
+  sky) echo "#33CCFF" ;;
+  indigo) echo "#4B0082" ;;
+  purple) echo "purple" ;;
+  violet) echo "#8F00FF" ;;
+  pink) echo "pink" ;;
+  magenta) echo "magenta" ;;
+  red) echo "red" ;;
+  maroon) echo "#800000" ;;
+  orange) echo "orange" ;;
+  brown) echo "#8B4513" ;;
+  yellow) echo "yellow" ;;
+  olive) echo "#808000" ;;
+  grey | gray) echo "#808080" ;;
+  black) echo "warmwhite" ;;
+  white) echo "white" ;;
+  *) echo "" ;;
   esac
 }
 
