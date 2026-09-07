@@ -1,10 +1,15 @@
 # lamp-notify
 
-Blinks a Philips Hue light whenever *any* Claude Code session needs input
-from you (a permission prompt, an idle timeout, an MCP elicitation, or a
+Blinks a Philips Hue light whenever *any* Claude Code session needs you to
+make a choice (a permission prompt, an MCP elicitation dialog, or a
 background agent waiting on an answer), colored to match that session's
 tmux status-bar color. Once you respond, the light stops blinking and
 returns to whatever it was doing before.
+
+Deliberately excludes the plain `idle_prompt` notification (Claude finished
+responding and is just waiting for your next free-text message, no options
+involved) -- the lamp is for "come make a decision," not "come say
+anything."
 
 This is intentionally personal/custom — it depends on your own `lamp` CLI,
 Hue bridge pairing, tmux `session-color.sh` setup, and a specific light
@@ -24,6 +29,18 @@ name. That's why it lives on its own branch rather than `main`.
   prompt submission, every session). Drops a stop-flag file that the
   running blink loop notices within one `LAMP_NOTIFY_INTERVAL` and then
   restores the light to its pre-notification snapshot.
+- **`focus.sh`** — wired to two tmux hooks: `client-session-changed` (you
+  switch which session a client is attached to) and `client-focus-in` (plain
+  OS-level terminal focus, e.g. alt-tabbing back to the Ghostty window,
+  needs `focus-events on`; the session-changed hook alone misses this when
+  the attention-needing session is already the one your client is attached
+  to). While blinking, `notify.sh` records which tmux session it's blinking
+  for (`<session_id>.session`); on either hook, `focus.sh` looks up the
+  session now in view and, if it matches, drops the same stop-flag file
+  `stop.sh` would. Still can't see OS-level focus if you attach each session
+  in its own terminal window/tab instead of switching within one client —
+  `client-focus-in` fires per client, keyed to whatever session that client
+  is attached to.
 - State lives in `$TMPDIR/claude-lamp/`, keyed by Claude Code's
   `session_id`, so concurrent sessions don't clobber each other's
   snapshots. They *do* share one physical bulb, though — see Limitations.
@@ -55,7 +72,7 @@ into the hook `command`, so update it if you clone elsewhere):
   "hooks": {
     "Notification": [
       {
-        "matcher": "permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input",
+        "matcher": "permission_prompt|elicitation_dialog|agent_needs_input",
         "hooks": [
           { "type": "command", "command": "/absolute/path/to/tf-skills/hooks/lamp-notify/notify.sh", "async": true }
         ]
@@ -72,6 +89,31 @@ into the hook `command`, so update it if you clone elsewhere):
   }
 }
 ```
+
+Optionally, to also stop the blink on focus (see `focus.sh` above), add both
+hooks to `~/.tmux.conf`. Use *indexed* array slots rather than a bare
+`set-hook -g client-session-changed`, since an unindexed `set-hook` replaces
+array member `[0]` instead of adding a new one — pick an index that isn't
+already used by another hook on that event:
+
+```tmux
+set-hook -g client-session-changed[1] 'run-shell "/absolute/path/to/tf-skills/hooks/lamp-notify/focus.sh #{q:session_name}"'
+
+# Needs focus-events on, and a terminal that sends xterm focus escapes
+# (Ghostty does) -- covers plain OS-level window focus, not just switching
+# which tmux session a client is attached to.
+set -g focus-events on
+set-hook -g client-focus-in 'run-shell "/absolute/path/to/tf-skills/hooks/lamp-notify/focus.sh #{q:session_name}"'
+```
+
+`client-session-changed` alone only fires stop-on-focus for a single tmux
+client switching between sessions in place (`switch-client`, a fuzzy picker,
+etc) — it misses the case where the attention-needing session is already
+the one attached, so alt-tabbing back to the terminal window doesn't change
+tmux's session and never fires it. `client-focus-in` covers that case, but
+still won't help if you attach each session in its own terminal window/tab
+instead of switching within one client, since each client independently
+tracks only the one session it's attached to.
 
 ## Configuration
 

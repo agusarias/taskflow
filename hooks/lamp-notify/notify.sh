@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Notification hook (matcher: permission_prompt|idle_prompt|elicitation_dialog|agent_needs_input)
+# Notification hook (matcher: permission_prompt|elicitation_dialog|agent_needs_input)
 #
 # Blinks the lamp, colored by this session's tmux color, for as long as this
-# Claude Code session is waiting on input. stop.sh (the UserPromptSubmit hook)
-# tells it to stop and restore the light's pre-notification state.
+# Claude Code session is waiting on a choice -- a tool permission prompt, an
+# MCP elicitation dialog, or a background agent needing input -- not a plain
+# idle wait for the next free-text message (that's `idle_prompt`, deliberately
+# excluded). stop.sh (the UserPromptSubmit hook) tells it to stop and restore
+# the light's pre-notification state.
 set -u
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -15,6 +18,7 @@ session_id=$(session_id_from_payload)
 lockdir="$STATE_DIR/$session_id.lock"
 stopfile="$STATE_DIR/$session_id.stop"
 snapshot="$STATE_DIR/$session_id.snapshot"
+sessionfile="$STATE_DIR/$session_id.session"
 
 # Claim the lock atomically (mkdir either succeeds or fails, no PID games --
 # macOS ships bash 3.2, which has no $BASHPID, and $$ inside a `( ) &`
@@ -49,11 +53,15 @@ read -r xy_x xy_y < <(value_to_xy "$value") || { log "color conversion failed fo
 
 rm -f "$stopfile"
 hue_get "light/$light_id" > "$snapshot.tmp" && mv "$snapshot.tmp" "$snapshot"
+# focus.sh (the client-session-changed tmux hook) reads this to map a tmux
+# session back to whichever Claude session(s) are blinking for it, so
+# switching to this session stops the blink without needing a prompt.
+echo "$session_name" > "$sessionfile"
 
 log "blinking ($session_name / $color_name) for session $session_id"
 
 (
-  trap 'rmdir "$lockdir" 2>/dev/null' EXIT
+  trap 'rmdir "$lockdir" 2>/dev/null; rm -f "$sessionfile"' EXIT
 
   # The bridge's native `signaling` on/off flash ignores our brightness
   # setting (always pulses at full brightness), so blink by toggling

@@ -7,7 +7,7 @@ set -u
 LIGHT_NAME="${LAMP_NOTIFY_LIGHT:-Ofi}"
 STATE_DIR="${TMPDIR:-/tmp}/claude-lamp"
 MAX_BLINK_SECONDS="${LAMP_NOTIFY_MAX_SECONDS:-600}"  # hard stop even if the stop hook never fires
-BLINK_BRIGHTNESS="${LAMP_NOTIFY_BRIGHTNESS:-40}"     # brightness (0-100) for the "bright" phase
+BLINK_BRIGHTNESS="${LAMP_NOTIFY_BRIGHTNESS:-75}"     # brightness (0-100) for the "bright" phase
 LOW_BRIGHTNESS="${LAMP_NOTIFY_LOW_BRIGHTNESS:-$((BLINK_BRIGHTNESS * 20 / 100))}"  # "dim" phase -- stays on, never goes fully dark
 BLINK_INTERVAL="${LAMP_NOTIFY_INTERVAL:-0.5}"        # seconds per bright/dim half-cycle (also the stop latency)
 
