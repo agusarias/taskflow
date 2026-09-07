@@ -1,9 +1,9 @@
 # Taskflow (`tf`) skills
 
-A set of Claude Code skills implementing **Taskflow**: a workflow harness for AI-assisted
-development. It spends your attention only where it has leverage (approach decisions,
-critical code) and keeps all task context in files, so sessions are cheap to restart and
-hand over.
+A set of skills for Claude Code and [opencode](https://opencode.ai) implementing
+**Taskflow**: a workflow harness for AI-assisted development. It spends your attention
+only where it has leverage (approach decisions, critical code) and keeps all task
+context in files, so sessions are cheap to restart and hand over.
 
 Three principles drive it:
 
@@ -37,11 +37,17 @@ Copy the skills you want into your `~/.claude/skills/` directory:
 cp -R skills/* ~/.claude/skills/
 ```
 
+This one location covers both tools: Claude Code reads `~/.claude/skills/` natively,
+and opencode auto-loads external skills from that same path (as well as
+`~/.agents/skills/`) with no extra config. Everything below works unchanged under
+either tool.
+
 All of them (`tf-curate`, `tf-draft`, `tf-execute`, `tf-status`, `tf-tdo`, `tf-dce`)
 assume `tf` is installed alongside them at `~/.claude/skills/tf` — they reference it by
 that absolute path, so keep that path fixed rather than renaming or relocating it.
 
-Restart Claude Code (or start a new session) to pick up the new skills.
+Restart Claude Code, or quit and restart opencode (config and skills are only loaded at
+startup), to pick up the new skills.
 
 ## Usage
 
@@ -64,6 +70,6 @@ ones once a repo adopts that convention.
 
 ## Requirements
 
-- Claude Code, with skills enabled.
+- Claude Code (with skills enabled) or opencode.
 - A git repository for any project you run `tf` against (it uses worktrees and branches).
 - `bash`/`awk` for `tf/scripts/tf-status.sh` (present on macOS/Linux by default).

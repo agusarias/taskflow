@@ -21,9 +21,9 @@ Bridge the `tdo` capture list into the taskflow queue. A todo is a one-liner som
    ```
 
    Truncate long texts for the listing only — the draft file gets the full text.
-4. **Ask which ones to promote.** Accept ids (`42 39 24`), ranges (`33-36`), `all`, or `none`. Also accept a grouping instruction like `42+36 as one` — related todos genuinely belong in one task sometimes, and the user is better placed to know than you are. Default when they answer with bare ids: **one draft file per todo**. Use a plain question here, not `AskUserQuestion` — there are usually more than four todos and the answer is free-form.
+4. **Ask which ones to promote.** Accept ids (`42 39 24`), ranges (`33-36`), `all`, or `none`. Also accept a grouping instruction like `42+36 as one` — related todos genuinely belong in one task sometimes, and the user is better placed to know than you are. Default when they answer with bare ids: **one draft file per todo**. Use a plain free-form question here, not your harness's structured batched-question tool (AskUserQuestion / `question`) — there are usually more than four todos and the answer is free-form.
 5. **Write one draft per selection**, using the file format from `~/.claude/skills/tf-draft/SKILL.md` (that skill is the authority on the format — read it if this template has drifted):
-   - Queue location: `docs/tasks/` at the repo root, unless the repo's CLAUDE.md or an existing convention says otherwise.
+   - Queue location: `docs/tasks/` at the repo root, unless the repo's memory file (CLAUDE.md/AGENTS.md) or an existing convention says otherwise.
    - Get today's date via `date +%Y-%m-%d` — never guess it.
    - Slugify the todo text: lowercase, punctuation to hyphens, ~5-8 words. On a date+slug collision, append `-2` rather than overwriting.
 

@@ -9,7 +9,7 @@ Capture a phrase as a minimal draft file in the taskflow queue. This is intentio
 
 ## Steps
 
-1. **Find the queue location.** Default `docs/tasks/` at the repo root; if the repo's CLAUDE.md or an existing `docs/tasks/*.md` convention says otherwise, follow that instead. Create the directory if it doesn't exist.
+1. **Find the queue location.** Default `docs/tasks/` at the repo root; if the repo's memory file (CLAUDE.md/AGENTS.md) or an existing `docs/tasks/*.md` convention says otherwise, follow that instead. Create the directory if it doesn't exist.
 2. **Get today's date** via `date +%Y-%m-%d` — never hardcode or guess it.
 3. **Slugify the phrase**: lowercase, spaces/punctuation to hyphens, trim to something readable (~5-8 words worth). Check for an existing file with the same date+slug; if it collides, disambiguate (append `-2`, etc.) rather than overwrite.
 4. **Write the file** at `docs/tasks/<yyyy-mm-dd>-<slug>.md` with just enough structure for the curator to normalize, using the phrase verbatim as the Goal — don't embellish, infer scope, or add constraints the user didn't say:

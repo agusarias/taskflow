@@ -26,7 +26,7 @@ Now you are the curator. Run Step 0 (environment check) and Step 1 (triage) from
 
 - **Full stack:** flesh out the brief (Step 2) → grill (Step 3) → fold answers in, status `agreed` (Step 4) → plan → **Checkpoint 1** (Step 5).
 - **Standard path:** flesh out the brief → plan → **Checkpoint 1**.
-- **Direct path:** a 2–3 line mini-plan confirmed via AskUserQuestion. Never skip even this confirm; never quick-confirm anything touching critical surface.
+- **Direct path:** a 2–3 line mini-plan confirmed via your harness's batched-question tool (AskUserQuestion in Claude Code, `question` in opencode). Never skip even this confirm; never quick-confirm anything touching critical surface.
 
 Save the approved plan into the brief's `## Plan` section and set status `ready`. Do not begin implementation before the user has approved the approach — Checkpoint 1 is not optional here just because the executor is the same session.
 
@@ -47,13 +47,13 @@ If context has degraded by the time you get here, restart over repair: the brief
 
 Back to the curator, for the post-merge audit. Present **Checkpoint 2** in Step 6's order: evidence first (real output from `## Evidence`, never "tests pass"), then the diff guide tiered by risk — critical-surface files called out by name as read-every-line, standard files as review-the-shape, low-risk covered by the evidence. The worktree is gone, so read the diff from the recorded merge commit (`git show <hash>`).
 
-- **Approved** → Step 7 close-out: tick every Definition-of-done item honestly in the brief, add anything non-obvious the task taught to CLAUDE.md, status `done`, move the file to `done/` if the repo uses that convention, remind about pushing `main`.
+- **Approved** → Step 7 close-out: tick every Definition-of-done item honestly in the brief, add anything non-obvious the task taught to the repo's memory file (CLAUDE.md/AGENTS.md), status `done`, move the file to `done/` if the repo uses that convention, remind about pushing `main`.
 - **Rejected** → the change is already on local `main`. Decide with the user: fix forward, or `git revert` the merge commit. Fold the feedback into the brief (Decisions + Plan), clear `**Worktree:**` to `none`, status back to `ready`, and loop through Phase 3 again from a fresh worktree off current `main`.
 
 ## Rules
 
 - **Both checkpoints are real stops.** One session doing every role is exactly the situation where they get quietly skipped. Approach approval before code; evidence before diff.
 - **Every state transition hits the file.** Status field, Decisions log, Plan, Evidence — if a decision exists only in this conversation, the phase is not finished.
-- **No wakeups, no loop.** This is a single serial run; never call ScheduleWakeup or CronCreate here. Long-running or parallel work belongs in queue mode.
+- **No wakeups, no loop.** This is a single serial run; never schedule a recurring wakeup or background loop here. Long-running or parallel work belongs in queue mode.
 - **Triage still governs.** A config-change task gets the direct path and finishes in minutes. Running the full stack on something trivial is the anti-pattern the harness exists to prevent — downgrade and say so.
 - **One task only.** Do not opportunistically pick up other `draft` or `ready` items you notice in the queue; mention them and move on.

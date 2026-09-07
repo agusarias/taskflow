@@ -17,7 +17,7 @@ Three principles drive every step below:
 
 Run these checks quickly; don't narrate them unless something needs fixing.
 
-**CLAUDE.md exists?** If the repo has no CLAUDE.md (check the repo root), create one before starting the task — it pays for itself within this very task. Explore briefly (README, package manifest, directory layout, test/build commands) and write a *short* CLAUDE.md: how to run tests and builds, repo layout in a few lines, conventions that aren't obvious, known pitfalls. Aim for under 60 lines — a CLAUDE.md nobody maintains is worse than none. Tell the user you created it and what you'd like them to sanity-check.
+**Repo memory file exists?** Check the repo root for the file your harness reads as persistent project memory — `CLAUDE.md` in Claude Code, `AGENTS.md` in opencode. Match whichever the repo already has; if neither exists, create the one your current harness reads before starting the task — it pays for itself within this very task. Explore briefly (README, package manifest, directory layout, test/build commands) and write a *short* file: how to run tests and builds, repo layout in a few lines, conventions that aren't obvious, known pitfalls. Aim for under 60 lines — a memory file nobody maintains is worse than none. Tell the user you created it and what you'd like them to sanity-check.
 
 **Does this task need a worktree?** Use `git worktree add ../<repo>-<task-slug> -b <branch-name>` and work there when any of these hold:
 
@@ -48,7 +48,7 @@ Then route:
 - **Standard path** — sizable but unambiguous (size or blast radius elevated, ambiguity low): write the brief, skip the grill, go straight to plan. Checkpoints still apply.
 - **Full stack** — ambiguity high, OR blast radius high AND size non-trivial: brief → grill → updated brief → plan → execute, all checkpoints.
 
-**When unsure, ask — with a recommendation.** Use AskUserQuestion with the recommended route first, one line on why, and the alternative(s). A borderline case worth asking about: medium size, low ambiguity, but touches critical surface. Never silently downgrade a task that touches critical surface to the direct path.
+**When unsure, ask — with a recommendation.** Use your harness's batched-question tool (AskUserQuestion in Claude Code, `question` in opencode) with the recommended route first, one line on why, and the alternative(s). A borderline case worth asking about: medium size, low ambiguity, but touches critical surface. Never silently downgrade a task that touches critical surface to the direct path.
 
 State your triage decision in one sentence before proceeding ("This touches the opt-in flow — critical surface — and the requirements have gaps, so I'm running the full stack.") so the user can override cheaply.
 
@@ -105,7 +105,7 @@ Status lifecycle: `draft` (intent captured, gaps open) → `agreed` (grill done,
 
 1. Read the code the task will touch yourself, or dispatch a sub-agent to. Trace the actual behavior, not the assumed one. Facts are your job, never the user's: if a question's answer is something you could find by looking, go find it — don't ask. A lookup still in flight doesn't hold up the rest of the batch; ask everything that doesn't depend on it now, and fold the lookup's answer in separately when it lands.
 2. Challenge the brief: ambiguities, hidden assumptions, conflicts between the brief and how the code actually works, missing failure cases, anything an implementer would have to guess. Do **not** propose solutions yet — solutions anchor the discussion before the problem is agreed.
-3. Ask in one batch (AskUserQuestion or a numbered list) the questions that are genuinely the user's to decide, ordered by how much the answer changes the work. 3–7 questions; if you have more, the top ones are probably load-bearing enough that the rest depend on their answers — ask those first.
+3. Ask in one batch (the batched-question tool or a numbered list) the questions that are genuinely the user's to decide, ordered by how much the answer changes the work. 3–7 questions; if you have more, the top ones are probably load-bearing enough that the rest depend on their answers — ask those first.
 4. If the code contradicts the brief, lead with that finding — it's the highest-value thing a grill can surface.
 
 If `/grill-me` exists as a skill, this step may be run through it; either way the exit condition is the same: no `OPEN:` items remain that would change the approach.
@@ -143,7 +143,7 @@ Never present a diff without evidence. If verification isn't possible (no test h
 ## Step 7 — Close out
 
 - Definition of done: check every item, in the brief, honestly.
-- Anything non-obvious this task taught about the codebase → add to CLAUDE.md (one or two lines; this is how the repo's handover cost keeps dropping).
+- Anything non-obvious this task taught about the codebase → add to the repo's memory file (CLAUDE.md/AGENTS.md, whichever this repo uses) (one or two lines; this is how the repo's handover cost keeps dropping).
 - Brief status → `done`. If a worktree was used, remind the user about merge + `git worktree remove`.
 
 ## Queue status
@@ -178,7 +178,7 @@ Each of these restates a rule from the steps above; read the linked step for the
 - **Fold every grill answer into the brief before moving on** (Step 4): a decision left only in chat voids the restart guarantee the whole framework depends on.
 - **Show evidence before the diff, always** (Step 6): a diff without verification evidence reads as "trust me," which is exactly what checkpoints exist to replace.
 - **Route scope changes through the user** (Step 6): revise the plan's *how* freely; a change to the brief's *what* — Goal, Constraints, Definition of done — is the user's call, made explicitly, never absorbed silently mid-execution.
-- **Batch the whole grill round in one turn** (Step 3): one AskUserQuestion or numbered list covering everything askable now, not a drip of single questions spread across many turns.
+- **Batch the whole grill round in one turn** (Step 3): one batched-question tool call or numbered list covering everything askable now, not a drip of single questions spread across many turns.
 - **(Queue mode) Batch grill questions across every pending draft, not just the oldest** (`QUEUE-MODE.md`, Curator pass): triage all drafts before asking anything, then fire every draft's grill in the same turn — processing drafts one at a time end-to-end starves the user of questions they could have answered while the curator was folding/planning an earlier one.
 - **(Queue mode) Raise scope questions through `blocked`, never by asking directly** (`QUEUE-MODE.md`, Executor pass): the executor works from files alone; the curator session is the only human interface.
 - **(Queue mode) Claim a task before writing any code** (`QUEUE-MODE.md`, Executor pass): flip `ready` → `in-progress` with a worktree path first — the claim is what prevents two passes from double-picking it up.
