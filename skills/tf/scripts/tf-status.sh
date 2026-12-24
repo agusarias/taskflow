@@ -35,7 +35,7 @@ if [ ! -d "$queue" ]; then
   exit 2
 fi
 
-# Emit one TSV record per task: status<TAB>date<TAB>slug<TAB>title<TAB>worktree<TAB>bucket
+# Emit one TSV record per task: status<TAB>date<TAB>slug<TAB>title<TAB>worktree<TAB>bucket<TAB>tier
 scan() {
   local dir="$1" bucket="$2" f
   [ -d "$dir" ] || return 0
@@ -43,7 +43,7 @@ scan() {
     [ -e "$f" ] || continue
     awk -v file="$f" -v bucket="$bucket" '
       function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
-      BEGIN { status=""; title=""; worktree="" }
+      BEGIN { status=""; title=""; worktree=""; tier="" }
       title == "" && /^#[ \t]/ { title = trim(substr($0, 2)) }
       status == "" && /^\*\*Status:\*\*/ {
         s = tolower(trim(substr($0, index($0, "**Status:**") + 11)))
@@ -53,8 +53,12 @@ scan() {
         worktree = trim(substr($0, index($0, "**Worktree:**") + 13))
         gsub(/`/, "", worktree)
       }
-      # header block is short; stop once past it and both fields are known
-      NR > 40 && status != "" { exit }
+      tier == "" && /^\*\*Release tier:\*\*/ {
+        t = tolower(trim(substr($0, index($0, "**Release tier:**") + 17)))
+        gsub(/`/, "", t); tier = t
+      }
+      # header block is short; stop once past it
+      NR > 45 && status != "" { exit }
       END {
         base = file; sub(/.*\//, "", base); sub(/\.md$/, "", base)
         date = "?"; slug = base
@@ -64,7 +68,8 @@ scan() {
         if (status == "") status = "unknown"
         if (title == "")  title = slug
         if (worktree == "") worktree = "none"
-        printf "%s\t%s\t%s\t%s\t%s\t%s\n", status, date, slug, title, worktree, bucket
+        if (tier == "") tier = "manual-gate"
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", status, date, slug, title, worktree, bucket, tier
       }
     ' "$f"
   done
@@ -76,9 +81,9 @@ if [ "$as_json" -eq 1 ]; then
   printf '%s\n' "$records" | awk -v queue="$queue" -F'\t' '
     function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
     BEGIN { printf "{\n  \"queue\": \"%s\",\n  \"tasks\": [", esc(queue); n = 0 }
-    NF >= 6 {
-      printf "%s\n    {\"status\":\"%s\",\"date\":\"%s\",\"slug\":\"%s\",\"title\":\"%s\",\"worktree\":\"%s\",\"bucket\":\"%s\"}",
-        (n++ ? "," : ""), esc($1), esc($2), esc($3), esc($4), esc($5), esc($6)
+    NF >= 7 {
+      printf "%s\n    {\"status\":\"%s\",\"date\":\"%s\",\"slug\":\"%s\",\"title\":\"%s\",\"worktree\":\"%s\",\"bucket\":\"%s\",\"release_tier\":\"%s\"}",
+        (n++ ? "," : ""), esc($1), esc($2), esc($3), esc($4), esc($5), esc($6), esc($7)
     }
     END { printf "%s  ]\n}\n", (n ? "\n" : "") }'
   exit 0
@@ -86,18 +91,21 @@ fi
 
 printf '%s\n' "$records" | awk -v queue="$queue" -v show_all="$show_all" -F'\t' '
   BEGIN {
-    split("blocked review in-progress ready agreed draft unknown", order, " ")
+    split("blocked review validating released in-progress ready agreed draft unknown", order, " ")
     nactive = 0; ndone = 0; ndefer = 0
   }
-  NF < 6 { next }
+  NF < 7 { next }
   {
     key = $1
     if ($6 == "done")  { ndone++;  if (!show_all) next; key = "done" }
     if ($6 == "defer") { ndefer++; if (!show_all) next; key = "defer" }
     if ($6 == "active") nactive++
     t = $4
-    if (length(t) > 52) t = substr(t, 1, 51) "\xe2\x80\xa6"
-    line = sprintf("  %-10s  %-52s  %s", $2, t, ($5 == "none" ? "" : "wt: " $5))
+    if (length(t) > 48) t = substr(t, 1, 47) "\xe2\x80\xa6"
+    tier_tag = ($7 == "auto" ? "[auto]" : "")
+    wt_tag = ($5 == "none" ? "" : "wt: " $5)
+    meta = tier_tag (tier_tag != "" && wt_tag != "" ? " " : "") wt_tag
+    line = sprintf("  %-10s  %-48s  %s", $2, t, meta)
     sub(/[ \t]+$/, "", line)
     lines[key] = lines[key] line "\n"
     count[key]++
@@ -106,9 +114,9 @@ printf '%s\n' "$records" | awk -v queue="$queue" -v show_all="$show_all" -F'\t' 
     printf "Taskflow queue — %s\n", queue
     printf "%d active · %d done · %d deferred\n", nactive, ndone, ndefer
 
-    if (show_all) { order[8] = "done"; order[9] = "defer" }
+    if (show_all) { order[10] = "done"; order[11] = "defer" }
     shown = 0
-    for (i = 1; i <= 9; i++) {
+    for (i = 1; i <= 11; i++) {
       k = order[i]
       if (k == "" || !(k in count)) continue
       printf "\n%s (%d)\n", k, count[k]

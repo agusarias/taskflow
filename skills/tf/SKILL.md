@@ -166,9 +166,12 @@ Use it:
 
 The script only reads; it never edits a brief. Status transitions are always a deliberate file edit by the owning session.
 
-## Queue mode
+## Queue mode & Bot mode
 
-Running taskflow as a two-loop pipeline over `docs/tasks/*.md` — a curator loop and an executor loop in separate terminals — is a distinct mode from the single-session steps above. Read [`QUEUE-MODE.md`](QUEUE-MODE.md) alongside this file (its Curator/Executor pass steps point back to Steps 1 and 3–7 above by number) when running as `tf-curate`, `tf-execute`, or `tf-dce`, or when the user asks how the two-loop pipeline works.
+- **Queue mode (`QUEUE-MODE.md`):** Running taskflow as a two-loop terminal pipeline (`tf-curate` + `tf-execute`).
+- **Bot mode (`BOT-MODE.md`):** Running taskflow autonomously in **Orca Bots** with `tf-intake` (audio/notes + multi-tenant filter), Orca *Needs You* curation, `tf-execute` → `validating`, independent `tf-validate` (goal audit + risk-gated auto-release), and `tf-ops` (automated error diagnosis + weekly improvements).
+
+Read [`QUEUE-MODE.md`](QUEUE-MODE.md) or [`BOT-MODE.md`](BOT-MODE.md) alongside this file depending on the runtime.
 
 ## Guardrails
 
