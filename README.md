@@ -18,10 +18,13 @@ Three principles drive it:
 
 | Skill | Purpose |
 |---|---|
-| `tf` | The core workflow (triage → brief → grill → plan → execute) and the shared queue-status script. Other `tf-*` skills read this one. |
+| `tf` | The core workflow (triage → brief → grill → plan → execute), `QUEUE-MODE.md`, `BOT-MODE.md`, and the shared queue-status script. Other `tf-*` skills read this one. |
+| `tf-intake` | Ingest raw voice recordings/notes into `docs/intake/`, apply the Studio Blueprints & Multi-Tenant Filter, and emit Taskflow v2 `draft` briefs. |
 | `tf-draft` | Drop a one-line phrase into the queue as a draft task, no ceremony. |
-| `tf-curate` | One curator pass over the queue: review finished work, unblock, grill/plan drafts. Interactive — meant for a loop the user is watching. |
-| `tf-execute` | One executor pass over the queue: claim the oldest ready task, implement it in a worktree, verify, hand back for review. Fully autonomous. |
+| `tf-curate` | One curator pass over the queue: review finished work, unblock, grill/plan drafts (terminal `AskUserQuestion` or Orca *Needs You* cards in Bot mode). |
+| `tf-execute` | One executor pass over the queue: claim the oldest ready task, implement it in a worktree, verify, hand back to `review` (Queue mode) or `validating` (Bot mode). |
+| `tf-validate` | Independent autonomous verification in a fresh context: automated checks, goal achievement audit, diff risk tripwires, and smart auto-release or `manual-gate` PR. |
+| `tf-ops` | Continuous production monitoring: hourly error diagnosis + draft fix (gated before release) and weekly usage/performance improvement proposals. |
 | `tf-status` | Read-only: show the queue at a glance, grouped by status. |
 | `tf-tdo` | Bridge from a [`tdo`](https://github.com/agusarias/tdo) capture list into the taskflow queue (optional — only useful if you use `tdo`). |
 | `tf-dce` | Run the whole pipeline serially, single session, for one task end-to-end ("take this all the way"). |
@@ -31,10 +34,11 @@ skill just sequences or narrows it.
 
 ## Install
 
-Copy the skills you want into your `~/.claude/skills/` directory:
+Copy the skills you want into your `~/.claude/skills/` directory (and `~/.agents/skills/` for Orca / Antigravity bots):
 
 ```bash
 cp -R skills/* ~/.claude/skills/
+cp -R skills/* ~/.agents/skills/
 ```
 
 All of them (`tf-curate`, `tf-draft`, `tf-execute`, `tf-status`, `tf-tdo`, `tf-dce`)
